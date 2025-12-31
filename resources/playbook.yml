@@ -1,0 +1,154 @@
+---
+- hosts: all
+  gather_facts: false
+  vars:
+    # 运行用户
+    appRunUser: "{{ appRunUser }}"
+    # 工作空间路径
+    workspace: "{{ workspace }}"
+    # 包全路径
+    buildFileFullPath: "{{ buildFileFullPath }}"
+    # 部署路径
+    appDeployPath: "{{ appDeployPath }}"
+    # 启动命令
+    appStartCmd: "{{ appStartCmd }}"
+    # 获取程序pid命令
+    appPidCmd: "{{ appPidCmd }}"
+    # PID检查间隔(秒)
+    pidCheckInterval: 1
+    # 最大尝试次数(10秒)
+    pidMaxAttempts: 10
+    # 服务启动检查间隔(秒)
+    startCheckInterval: 5
+    # 服务启动最大尝试次数(30秒)
+    startMaxAttempts: 6
+
+  tasks:
+#    - name: Pause for 10 seconds
+#      ansible.builtin.pause:
+#        seconds: 3600
+    # ============== 1. 进程处理部分 ==============
+    - name: get_app_pid
+      shell: "{{ appPidCmd }} | awk '{print $2}'"
+      register: running_processes
+      ignore_errors: true
+      changed_when: false
+      tags:
+        - pid
+
+    - name: check_app_pid
+      set_fact:
+        has_pid: "{{ running_processes.rc == 0 and running_processes.stdout_lines | length > 0 }}"
+      tags:
+        - pid
+
+    - name: print_app_pid
+      debug:
+        msg: "获取到的PID: {{ running_processes.stdout_lines }}"
+      when: has_pid
+      tags:
+        - pid
+
+    - name: try_kill_pid
+      shell: "kill {{ item }}"
+      with_items: "{{ running_processes.stdout_lines }}"
+      when: has_pid
+      register: kill_result
+      failed_when: false
+      tags:
+        - stop
+
+    - name: loop_check_pid
+      shell: "{{ appPidCmd }} | awk '{print $2}'"
+      register: pid_check
+      until: pid_check.stdout_lines | length == 0
+      retries: "{{ pidMaxAttempts }}"
+      delay: "{{ pidCheckInterval }}"
+      ignore_errors: true
+      when: has_pid
+      changed_when: false
+      tags:
+        - pid
+
+    - name: try_force_kill_pid
+      shell: "kill -9 {{ item }}"
+      with_items: "{{ pid_check.stdout_lines }}"
+      when: has_pid and pid_check.stdout_lines | length > 0
+      register: force_kill_result
+      failed_when: false
+      tags:
+        - stop
+
+    - name: check_pid_force_kill
+      shell: "{{ appPidCmd }} | awk '{print $2}'"
+      register: final_pid_check
+      when: has_pid and pid_check.stdout_lines | length > 0
+      failed_when: final_pid_check.stdout_lines | length > 0
+      changed_when: false
+      tags:
+        - pid
+
+    # ============== 2. 目录处理部分 ==============
+    - name: check_dir
+      stat:
+        path: "{{ appDeployPath }}"
+      register: dest_dir
+      tags:
+        - check_dir
+
+    - name: create_dir
+      file:
+        path: "{{ appDeployPath }}"
+        state: directory
+        owner: "{{ appRunUser }}"
+        group: "{{ appRunUser }}"
+        mode: 0755
+      when: not dest_dir.stat.exists
+      tags:
+        - check_dir
+
+    # ============== 3. 文件复制和备份部分 ==============
+    - name: copy_app_file
+      copy:
+        src: "{{ workspace }}/{{ buildFileFullPath }}"
+        dest: "{{ appDeployPath }}"
+        owner: "{{ appRunUser }}"
+        group: "{{ appRunUser }}"
+        mode: 0644
+        backup: yes
+      tags:
+        - copy
+
+    # ============== 4. 服务启动和检查部分 ==============
+    - name: start_app
+      shell: "{{ appStartCmd }}"
+      args:
+        chdir: "{{ appDeployPath }}"
+      become: yes
+      become_user: "{{ appRunUser }}"
+      tags:
+        - start
+
+    - name: check_app_process
+      shell: "{{ appPidCmd }} | wc -l"
+      register: app_running_check
+      until: (app_running_check.stdout | int) > 0
+      retries: "{{ startMaxAttempts }}"
+      delay: "{{ startCheckInterval }}"
+      failed_when: (app_running_check.stdout | int) == 0
+      tags:
+        - start
+
+    - name: check_app_process_success
+      debug:
+        msg: "应用启动成功！进程已检测到。"
+      when: (app_running_check.stdout | int) > 0
+      tags:
+        - start
+
+    - name: check_app_process_fail
+      fail:
+        msg: "应用启动失败！在{{ startMaxAttempts * startCheckInterval }}秒内未检测到进程。"
+      when: (app_running_check.stdout | int) == 0
+      tags:
+        - start

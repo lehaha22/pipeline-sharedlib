@@ -1,0 +1,121 @@
+# 流水线控制参数
+#代码拉取
+isGitClone: true
+#代码编译
+isBuild: true
+#编译后等待
+isWaitStatus: true
+#整体部署阶段
+isDeploy: true
+#elb权重调整
+isDeployAdjustElb: true
+#elb权重调整连接检查
+isDeployRequestClose: false
+#host机器部署
+isDeployDeployHost: true
+#elb权重恢复
+isDeployRecoverElb: true
+
+# 项目名称
+appName: demo-backend-service
+
+#编译代码容器
+container: "mvn"
+
+#编译工具版本
+buildVersion: "0.9.0-jdk-8-v1"
+
+# git仓库
+gitPath: https://git.example.com/group/demo-backend-service.git
+
+# git分支
+gitBranch:
+  prod: master
+  test: test
+  pre: pre
+  dev: dev
+
+# maven 配置
+mvnCmd: mvnd  package -Dmaven.test.skip=true -U -e -X -B  --settings /opt/settings/settings-nexus.xml
+
+# 构建制品全路径
+buildFileFullPath: ./target/demo-backend-service.jar
+
+
+## 服务部署默认参数，优先读取部署配置中的下述参数，若配置中没有，则使用默认参数
+# 服务部署路径
+appDeployPath: /opt/app/demo-backend-service
+# 服务运行用户
+appRunUser: www
+# 服务启动命令
+appStartCmd: "source /etc/profile;  nohup java -jar /opt/app/demo-backend-service/demo-backend-service.jar --spring.profiles.active=test >> /opt/app/demo-backend-service/out.txt 2>&1 &"
+# 获取程序pid命令
+appPidCmd: ps -ef|grep -v grep|grep -w demo-backend-service.jar
+# 部署playbook名称
+playbookName: playbook.yml
+#健康检查playbook名称
+playbookHealthName: healthCheck.yml
+#健康检查接口
+healthCheckUrl: "http://127.0.0.1:8090/actuator/health"
+
+
+# 部署配置
+deploy:
+  prod: 
+    host:
+    - 192.168.1.10
+    - 192.168.1.11
+    appDeployPath: /opt/app/prod/demo-backend-service
+    appStartCmd: "source /etc/profile;  nohup java -Xms8192m -Xmx8192m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/opt/app/prod/demo-backend-service/Dump.hprof -jar /opt/app/prod/demo-backend-service/demo-backend-service.jar --spring.profiles.active=prod >> /opt/app/prod/demo-backend-service/out.txt 2>&1 &"
+  test:
+    host:
+    - 192.168.2.10
+    appDeployPath: /opt/app/demo-backend-service
+    appStartCmd: "source /etc/profile;  nohup java -jar /opt/app/demo-backend-service/demo-backend-service.jar --spring.profiles.active=test >> /opt/app/demo-backend-service/out.txt 2>&1 &"
+  pre:
+    host:
+    - 192.168.3.10
+    appStartCmd: ""
+  dev:
+    host:
+    - 192.168.4.10
+    appStartCmd: ""
+
+# elb相关配置
+elb:
+  prod:
+    - http:
+        region: 'cn-north-4'
+        listenerId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+        poolId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+        memberId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+        projectId: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+    - https:
+        region: 'cn-north-4'
+        listenerId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+        poolId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+        memberId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+        projectId: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+  test:
+    - http:
+        region: 'cn-north-4'
+        listenerId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+        poolId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+        address: ''
+        projectId: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' 
+  dev:
+    - http:
+        region: 'cn-north-4'
+        listenerId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+        poolId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+        memberId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+        weight: 0
+        projectId: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+  pre: [] 
+
+# 通知
+hookUrl:
+  prod: 'https://open.feishu.cn/open-apis/bot/v2/hook/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+  test: 'https://open.feishu.cn/open-apis/bot/v2/hook/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+  dev:  'https://open.feishu.cn/open-apis/bot/v2/hook/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+  pre: ''

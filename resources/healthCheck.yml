@@ -1,0 +1,20 @@
+---
+- name: Service Health Check
+  hosts: all
+  gather_facts: false
+  vars:
+    health_check_url: ''
+    max_retries: 60      # 默认最大重试次数
+    retry_delay: 3       # 重试间隔（秒）
+
+  tasks:
+    - name: wait_service_health(HTTP 200)
+      uri:
+        url: "{{ health_check_url }}"
+        method: GET
+        status_code: 200
+        return_content: false
+      register: result
+      until: result.status == 200
+      retries: "{{ max_retries }}"
+      delay:   "{{ retry_delay }}"

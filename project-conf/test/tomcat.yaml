@@ -1,0 +1,106 @@
+# 流水线控制参数
+#代码拉取
+isGitClone: true
+#代码编译
+isBuild: true
+#编译后等待
+isWaitStatus: true
+#整体部署阶段
+isDeploy: true
+#elb权重调整
+isDeployAdjustElb: false
+#elb权重调整连接检查
+isDeployRequestClose: false
+#host机器部署
+isDeployDeployHost: true
+#elb权重恢复
+isDeployRecoverElb: false
+
+# 项目名称
+appName: demo-web-service
+
+#编译代码容器
+container: "mvn"
+
+#编译工具版本
+buildVersion: "0.9.0-jdk-8-v1"
+
+# git仓库
+gitPath: https://git.example.com/group/project/demo-web-service.git
+
+# git分支
+gitBranch:
+  prod: master
+  test: test
+  pre: pre
+  dev: feature-dev-branch
+
+# maven 配置
+mvnCmd: mvnd package -Dmaven.test.skip=true -U -e -X -B -P prod  --settings /opt/settings/settings-nexus.xml
+
+# 构建制品全路径
+buildFileFullPath: ./target/demo-web-service.war
+
+
+## 服务部署默认参数，优先读取部署配置中的下述参数，若配置中没有，则使用默认参数
+# 服务部署路径
+appDeployPath: /opt/app/apache-tomcat-demo/webapps
+# 服务运行用户
+appRunUser: www
+# 服务启动命令
+appStartCmd: "rm -rf /opt/app/apache-tomcat-demo/webapps/demo-web-service;rm -rf  /opt/app/apache-tomcat-demo/temp; rm  -rf /opt/app/apache-tomcat-demo/work; nohup  /opt/app/apache-tomcat-demo/bin/startup.sh > /dev/null 2>&1 &"
+# 获取程序pid命令
+appPidCmd: ps -ef|grep -v grep|grep -w apache-tomcat-demo
+# 部署playbook名称
+playbookName: playbook.yml
+#健康检查playbook名称
+playbookHealthName: healthCheck.yml
+#健康检查接口
+healthCheckUrl: ""
+
+
+# 部署配置
+deploy:
+  prod:
+    host:
+    - 192.168.1.101
+    - 192.168.1.102
+    appRunUser: root
+    appPidCmd: ps -ef|grep -v grep|grep -w apache-tomcat-demo
+    appStartCmd: "rm -rf /opt/app/apache-tomcat-demo/webapps/demo-web-service;rm -rf  /opt/app/apache-tomcat-demo/temp; rm  -rf /opt/app/apache-tomcat-demo/work; nohup  /opt/app/apache-tomcat-demo/bin/startup.sh > /dev/null 2>&1 &"
+  test:
+    host:
+    - 192.168.2.10
+    appStartCmd: ""
+  pre:
+    host:
+    - 192.168.3.10
+    appStartCmd: ""
+  dev:
+    host:
+    - 192.168.4.10
+    appStartCmd: ""
+
+# elb相关配置
+elb:
+  - http:
+      region: 'cn-north-4'
+      listenerId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+      poolId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+      memberId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+      weight: 0,
+      projectId: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+  - https:
+      region: 'cn-north-4'
+      listenerId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+      poolId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+      memberId: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+      weight: 0,
+      projectId: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+
+# 通知
+hookUrl:
+  prod:  'https://open.feishu.cn/open-apis/bot/v2/hook/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+  test:  ''
+  dev:   ''
+  pre: ''
